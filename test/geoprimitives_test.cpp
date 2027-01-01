@@ -91,6 +91,29 @@ TEST(GeoPrefixJointPrefix) {
 
 namespace {
 template <typename HashType>
+void GeoPrefixBoundsTestHelper() {
+  typedef GeoPrefix<GeoDegreeCoordinateSystem, HashType> Prefix;
+  const int bits = sizeof(HashType) << 3;
+  // The curve starts in the upper left. The first two splits halve the x and y ranges in turn.
+  ASSERT_EQ(AnchoredGeoRectangle(-180, -90, 0, 90), Prefix(0, bits - 1).bounds());
+  ASSERT_EQ(AnchoredGeoRectangle(-180, 0, 0, 90), Prefix(0, bits - 2).bounds());
+  // Inside this quadrant the curve turns, so the next split halves the y range again.
+  ASSERT_EQ(AnchoredGeoRectangle(-180, 45, 0, 90), Prefix(0, bits - 3).bounds());
+  ASSERT_EQ(AnchoredGeoRectangle(-90, 45, 0, 90),
+            Prefix(static_cast<HashType>(1) << (bits - 4), bits - 4).bounds());
+  const double width = 360. / (uint64_t(1) << (bits / 2));
+  ASSERT_EQ(AnchoredGeoRectangle(-180, 90 - width / 2, -180 + width, 90), Prefix(0, 0).bounds());
+}
+}
+
+TEST(GeoPrefixBounds) {
+  GeoPrefixBoundsTestHelper<uint64_t>();
+  GeoPrefixBoundsTestHelper<uint32_t>();
+  GeoPrefixBoundsTestHelper<uint16_t>();
+}
+
+namespace {
+template <typename HashType>
 void HilbertTestHelper() {
   Hilbert<HashType> hilbert;
   // |  0 |  1 | 14 | 15 |

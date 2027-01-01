@@ -457,10 +457,19 @@ public:
       unhilbert(d, x, y);
       return;
     }
+    unhilbert_prefix(d, x, y, rotations, 0);
+  }
+
+private:
+  template <typename, typename> friend class GeoPrefix;
+
+  // Decode through last_bit (inclusive). Lower quadrants cannot affect earlier rotations or bits.
+  void unhilbert_prefix(HashType d, CoordinateType& x, CoordinateType& y, Rotation* rotations,
+                        int last_bit) const {
     CoordinateType rx = 0;
     CoordinateType ry = 0;
     uint8_t state = Up;
-    for (int i = static_cast<int>(sizeof(CoordinateType) << 3) - 1; i >= 0; --i) {
+    for (int i = static_cast<int>(sizeof(CoordinateType) << 3) - 1; i >= last_bit; --i) {
       rotations[i] = static_cast<Rotation>(state);
       uint8_t quadrant = static_cast<uint8_t>((d >> (i << 1)) & 3u);
       uint8_t unrotated = rotate_quadrant(state, quadrant);
@@ -710,7 +719,8 @@ public:
       CoordinateType x = 0;
       CoordinateType y = 0;
       typename TypedHilbert::Rotation rotations[32];
-      hilbert_.unhilbert(value_, x, y, rotations);
+      // Each quadrant consumes two hash bits. Include the partial quadrant for odd offsets.
+      hilbert_.unhilbert_prefix(value_, x, y, rotations, offset_ / 2);
       int i = (sizeof(HashType) << 3) - 1;
       while (i > offset_) {
         if (y & (1 << (i >> 1))) {
